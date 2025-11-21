@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Labirinto – Fuga dos Corações</title>
+<style>
+body {
+  margin: 0;
+  background: linear-gradient(135deg, #ffd4e1, #ffeef5);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Poppins", sans-serif;
+}
+
+#gameContainer {
+  position: relative;
+  width: 500px;
+  height: 500px;
+  background: rgba(255,255,255,0.2);
+  backdrop-filter: blur(10px);
+  border-radius: 20px;
+  box-shadow: 0 0 20px rgba(255,255,255,0.6);
+  overflow: hidden;
+}
+
+.wall {
+  position: absolute;
+  background: rgba(255,255,255,0.3);
+  border-radius: 8px;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 0 10px rgba(255,255,255,0.5);
+}
+
+#player, .enemy, #goal {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  font-size: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#player { filter: drop-shadow(0 0 6px #ff4d7a); }
+.enemy { filter: drop-shadow(0 0 6px #000); }
+#goal { filter: drop-shadow(0 0 6px gold); }
+
+#fallHearts {
+  position: fixed;
+  top:0; left:0;
+  width:100%; height:100%;
+  pointer-events:none;
+  z-index:1;
+}
+
+#restartBtn {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: rgba(255,255,255,0.8);
+  padding: 12px 20px;
+  border-radius: 12px;
+  cursor: pointer;
+  font-weight: bold;
+  z-index: 10;
+  box-shadow: 0 0 10px rgba(255,255,255,0.5);
+}
+
+#msgBox {
+  position: fixed;
+  top: 50%; left: 50%;
+  transform: translate(-50%, -50%);
+  background: white;
+  padding: 25px;
+  border-radius: 15px;
+  box-shadow: 0 0 20px rgba(0,0,0,0.2);
+  display: none;
+  max-width: 300px;
+  text-align: center;
+  z-index: 20;
+}
+</style>
+</head>
+<body>
+
+<div id="gameContainer"></div>
+<div id="fallHearts"></div>
+<div id="restartBtn">Reiniciar 🔄</div>
+<div id="msgBox"></div>
+
+<script>
+const game = document.getElementById("gameContainer");
+const msgBox = document.getElementById("msgBox");
+let walls = [];
+let enemies = [];
+let mode = "easy";
+
+const romanticMsgs = [
+"Você faz qualquer caminho valer a pena. ❤️",
+"Se eu pudesse escolher um destino… seria sempre você.",
+"Meu coração sempre encontra o caminho até o seu.",
+"Com você, até me perder vale a pena.",
+"Você transforma qualquer labirinto em lar.",
+"O amor é o melhor atalho — principalmente o seu.",
+"Seus olhos são minha bússola.",
+"Eu escolho você em qualquer mapa.",
+"Meu coração corre, mas é sempre pra você.",
+"Você é a saída e o prêmio final. ❤️"
+];
+
+function createPlayer() {
+  const p = document.createElement("div");
+  p.id = "player";
+  p.innerHTML = "❤️";
+  game.appendChild(p);
+  p.style.left = "10px";
+  p.style.top = "10px";
+  return p;
+}
+let player;
+
+function createGoal() {
+  const g = document.createElement("div");
+  g.id = "goal";
+  g.innerHTML = "💛";
+  game.appendChild(g);
+  g.style.left = "450px";
+  g.style.top = "450px";
+}
+
+function createEnemy() {
+  const e = document.createElement("div");
+  e.className = "enemy";
+  e.innerHTML = "🖤";
+  e.style.left = Math.random()*450 + "px";
+  e.style.top = Math.random()*450 + "px";
+  game.appendChild(e);
+  return e;
+}
+
+function generateMaze() {
+  walls.forEach(w => w.remove());
+  walls = [];
+
+  const count = 18 + Math.floor(Math.random()*8);
+
+  for (let i=0; i<count; i++) {
+    const w = document.createElement("div");
+    w.className = "wall";
+
+    let width = 150;
+    let height = 20;
+
+    if (Math.random() < 0.5) {
+      let t = width; width = height; height = t;
+    }
+
+    w.style.width = width + "px";
+    w.style.height = height + "px";
+
+    w.style.left = Math.random() * (500-width) + "px";
+    w.style.top = Math.random() * (500-height) + "px";
+
+    game.appendChild(w);
+    walls.push(w);
+  }
+}
+
+function startEnemies() {
+  enemies.forEach(e => e.remove());
+  enemies = [];
+
+  const total = mode === "easy" ? 2 : 5;
+
+  for (let i=0; i<total; i++) {
+    enemies.push(createEnemy());
+  }
+}
+
+function collide(a,b) {
+  const ar = a.getBoundingClientRect();
+  const br = b.getBoundingClientRect();
+  return !(
+    ar.right < br.left ||
+    ar.left > br.right ||
+    ar.bottom < br.top ||
+    ar.top > br.bottom
+  );
+}
+
+function lose() {
+  game.style.animation = "shake 0.4s";
+  setTimeout(()=>game.style.animation="",500);
+}
+
+function win() {
+  msgBox.style.display = "block";
+  const m = romanticMsgs[Math.floor(Math.random()*romanticMsgs.length)];
+  msgBox.innerHTML = `${m}<br><br><a href='https://youtu.be/lBNGn_XU7Rw?si=caT9sYofBL671G_N' target='_blank'>🎶 Ouvir música</a>`;
+}
+
+let keys = {};
+document.addEventListener("keydown", e => keys[e.key] = true);
+document.addEventListener("keyup", e => keys[e.key] = false);
+
+function loop() {
+  const speed = 2;
+  let x = parseInt(player.style.left);
+  let y = parseInt(player.style.top);
+
+  if (keys["ArrowUp"] || keys["w"]) y -= speed;
+  if (keys["ArrowDown"]|| keys["s"]) y += speed;
+  if (keys["ArrowLeft"]|| keys["a"]) x -= speed;
+  if (keys["ArrowRight"]|| keys["d"]) x += speed;
+
+  player.style.left = x + "px";
+  player.style.top = y + "px";
+
+  const goal = document.getElementById("goal");
+  if (collide(player, goal)) return win();
+
+  for (let w of walls) if (collide(player,w)) lose();
+
+  enemies.forEach(e => {
+    let ex = parseInt(e.style.left);
+    let ey = parseInt(e.style.top);
+
+    ex += (x-ex)*0.01;
+    ey += (y-ey)*0.01;
+
+    e.style.left = ex + "px";
+    e.style.top = ey + "px";
+
+    if (collide(player,e)) lose();
+  });
+
+  requestAnimationFrame(loop);
+}
+
+function resetGame() {
+  msgBox.style.display = "none";
+  generateMaze();
+  startEnemies();
+  player.style.left = "10px";
+  player.style.top = "10px";
+}
+
+document.getElementById("restartBtn").onclick = resetGame;
+
+player = createPlayer();
+createGoal();
+resetGame();
+loop();
+
+setInterval(()=>{
+  const h = document.createElement("div");
+  h.style.position="fixed";
+  h.style.left=Math.random()*100+"%";
+  h.style.top="-20px";
+  h.style.fontSize="20px";
+  h.innerHTML="❤️";
+  h.style.animation="fall 3s linear forwards";
+  document.getElementById("fallHearts"
